@@ -7,9 +7,20 @@ const { spawnSync, execFileSync } = require('child_process');
 
 function fail(msg) { console.error('check failed: ' + msg); process.exit(1); }
 
+// Every <script> element and its body. Browsers also end a script at </SCRIPT>, </script > and
+// </script foo="bar">, so the pattern takes any case, attributes and spacing (CodeQL js/bad-tag-filter).
+const SCRIPT_TAG = /<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi;
+const scriptBodies = page => [...page.matchAll(SCRIPT_TAG)].map(m => m[1]);
+// Self-test, run first: the old pattern, /<script>…<\/script>/, found only the first of these.
+for (const page of ['<script>a</script>', '<SCRIPT>a</SCRIPT>', '<script type="module">a</script>',
+  '<script>a</script >', '<script>a</script\n foo="bar">']) {
+  const found = scriptBodies(page);
+  if (found.length !== 1 || found[0] !== 'a') fail('the script pattern misses ' + JSON.stringify(page));
+}
+
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+const scripts = scriptBodies(html);
 if (scripts.length !== 1) fail(`expected one inline <script> in index.html, found ${scripts.length}`);
 
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'keystone-')), 'game.js');
