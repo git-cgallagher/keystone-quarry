@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- CI: `npm run check` now finds `<script>` tags in any case and with attributes or spaces (`<SCRIPT>`, `</script >`), and tests itself on every run. The old pattern matched only a lowercase, bare `<script>…</script>`, so a second script written another way would have slipped past the one-script check (CodeQL alert 1, `js/bad-tag-filter`). The one script must still be a plain `<script>…</script>` holding the game's code, so a script that loads a file with `src` fails the check, and so does an empty one. The game and the desktop apps don't change.
+
 ## 1.3.0 — 2026-10-28
 - Quarry map: the mine list on the title screen is now a map of tunnels under the camp. Opening a mine digs the tunnel to it, and Pip walks there. Click a mine or use the arrow keys to move Pip, then click again or press Enter to play. Gloom Hollow is a side tunnel off Gold Depths.
 - Words per minute: shown on every mine now (it was Mines 5–7 only), with a best speed per mine.
