@@ -7,24 +7,41 @@ const { spawnSync, execFileSync } = require('child_process');
 
 function fail(msg) { console.error('check failed: ' + msg); process.exit(1); }
 
-// Every <script> element and its body. Browsers also end a script at </SCRIPT>, </script > and
+// Every <script> element, as [element, body]. Browsers also end a script at </SCRIPT>, </script > and
 // </script foo="bar">, so the pattern takes any case, attributes and spacing (CodeQL js/bad-tag-filter).
 const SCRIPT_TAG = /<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi;
-const scriptBodies = page => [...page.matchAll(SCRIPT_TAG)].map(m => m[1]);
+const scriptsIn = page => [...page.matchAll(SCRIPT_TAG)];
+// The game's code: the page's one script, written exactly <script>…</script> with the code inline. A src (it runs
+// a file that node --check never sees), any other attribute or spelling, or a blank body fails, so every page the
+// old /<script>…<\/script>/ check failed still fails. Returns { body } or { error } and never exits.
+function gameScript(page) {
+  const found = scriptsIn(page);
+  if (found.length !== 1) return { error: `expected one inline <script>, found ${found.length}` };
+  const [[element, body]] = found;
+  if (element !== '<script>' + body + '</script>') return { error: 'the <script> must be a plain <script>…</script> with the code inline' };
+  if (!body.trim()) return { error: 'the <script> is empty' };
+  return { body };
+}
 // Self-test, run first: the old pattern, /<script>…<\/script>/, found only the first of these.
 for (const page of ['<script>a</script>', '<SCRIPT>a</SCRIPT>', '<script type="module">a</script>',
   '<script>a</script >', '<script>a</script\n foo="bar">']) {
-  const found = scriptBodies(page);
-  if (found.length !== 1 || found[0] !== 'a') fail('the script pattern misses ' + JSON.stringify(page));
+  const found = scriptsIn(page);
+  if (found.length !== 1 || found[0][1] !== 'a') fail('the script pattern misses ' + JSON.stringify(page));
 }
+// The one-script check passes one plain, non-blank inline script, and nothing else.
+for (const page of ['<script src="game.js"></script>', '<script src="game.js">a</script>', '<SCRIPT>a</SCRIPT>',
+  '<script>a</SCRIPT </script>', '<script>\n</script>', '<script>a</script><SCRIPT>b</SCRIPT>']) {
+  if (!gameScript(page).error) fail('the one-script check passes ' + JSON.stringify(page));
+}
+if (gameScript('<script>a</script>').body !== 'a') fail('the one-script check refuses "<script>a</script>"');
 
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const scripts = scriptBodies(html);
-if (scripts.length !== 1) fail(`expected one inline <script> in index.html, found ${scripts.length}`);
+const game = gameScript(html);
+if (game.error) fail('index.html: ' + game.error);
 
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'keystone-')), 'game.js');
-fs.writeFileSync(tmp, scripts[0]);
+fs.writeFileSync(tmp, game.body);
 const parsed = spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
 if (parsed.status !== 0) fail('the game script does not parse:\n' + parsed.stderr);
 
