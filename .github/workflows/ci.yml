@@ -20,6 +20,7 @@ jobs:
   check:
     name: Check game page
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # slowest green run so far: 32 s
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +36,7 @@ jobs:
     name: Package Windows
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # slowest green run so far: 41 s
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +58,7 @@ jobs:
     name: Package macOS
     needs: check
     runs-on: macos-latest
+    timeout-minutes: 10  # slowest green run so far: 85 s
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
